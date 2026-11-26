@@ -28,13 +28,19 @@
   #log { font-size: 12px; max-height: 180px; overflow: auto; color: var(--dim); }
   table { width: 100%; border-collapse: collapse; font-size: 12px; } td { padding: 2px 4px; } .dead { opacity: .4; text-decoration: line-through; }
   .card { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 2px 0; }
-  .node { cursor: pointer; }
-  .node .o { stroke: #0009; stroke-width: 2; transition: fill .2s; }
-  .node.sel .o { stroke: #fff; stroke-width: 4; }
-  .node.tgt .o { stroke: #fff; stroke-width: 2; stroke-dasharray: 3 3; }
-  .node text.n { font: 700 13px system-ui; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-  .node text.l { font: 9px system-ui; fill: #b8c2e8; text-anchor: middle; pointer-events: none; }
-  .edge { stroke: #5a6aa8; stroke-width: 1.2; opacity: .5; }
+  .terr { cursor: pointer; stroke: #0a0d1a; stroke-width: 1.2; stroke-linejoin: round; transition: fill .3s, filter .15s; outline: none; }
+  .terr:hover, .terr:focus-visible { filter: brightness(1.25) saturate(1.1); }
+  .terr.sel { stroke: #fff; stroke-width: 3; filter: brightness(1.3); }
+  .terr.tgt { stroke: #fff; stroke-width: 2.2; stroke-dasharray: 6 4; animation: march .8s linear infinite; }
+  @keyframes march { to { stroke-dashoffset: -20; } }
+  .badge circle { fill: #0a0e20; stroke-width: 3; transition: stroke .3s; }
+  .badge.sel circle { fill: #fff; } .badge.sel .n { fill: #000; }
+  .badge.tgt circle { animation: pulse 1s ease-in-out infinite alternate; }
+  @keyframes pulse { to { fill: #5a1a1a; } }
+  .badge .n { font: 700 12px system-ui; fill: #fff; text-anchor: middle; dominant-baseline: central; }
+  .badge .l { font: 600 8.5px system-ui; fill: #e8edff; text-anchor: middle; paint-order: stroke; stroke: #000c; stroke-width: 2.5px; letter-spacing: .02em; }
+  .cl { font: 800 11px system-ui; text-anchor: middle; letter-spacing: .14em; paint-order: stroke; stroke: #000; stroke-width: 3px; }
+  .lanes path { stroke: #9fd8ff; stroke-width: 1.4; stroke-dasharray: 2 5; stroke-linecap: round; fill: none; opacity: .7; }
   dialog { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; max-width: 460px; }
   dialog::backdrop { background: #000b; }
 </style>
@@ -60,32 +66,100 @@ const svg = $('#map'), panel = $('#panel');
 const NS = 'http://www.w3.org/2000/svg';
 let s, sel = null, fortTo = null, dice = 3, last = null, showObj = false, shownFor = -1;
 
-// ---- map (built once) ----
-const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
-for (const [a, b] of R.EDGES) {
+// ---- map geometry (built once) ----
+// Territory shapes = Voronoi cells of the territory points. A grid of invisible "ocean" points carves
+// the coastlines; any border between two non-adjacent territories gets an extra ocean point until none remain.
+const W = 1000, H = 540, T = R.TERRS;
+const ocean = [];
+for (let y = 8; y < H; y += 30) for (let x = (y / 30) % 2 ? 23 : 8; x < W; x += 30)
+  if (Math.min(...T.map(t => Math.hypot(t.x - x, t.y - y))) > 58) ocean.push({ x, y });
+
+function clip(poly, p, q) { // keep the half-plane closer to p than to q
+  const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, nx = q.x - p.x, ny = q.y - p.y;
+  const f = ([x, y]) => (x - mx) * nx + (y - my) * ny, out = [];
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+    if (fa <= 0) out.push(a);
+    if (fa * fb < 0) { const k = fa / (fa - fb); out.push([a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1])]); }
+  });
+  return out;
+}
+function cell(t, seeds) {
+  let poly = [[0, 0], [W, 0], [W, H], [0, H]];
+  for (const q of seeds) if (q !== t && Math.hypot(q.x - t.x, q.y - t.y) < 300) poly = clip(poly, t, q);
+  return poly.map((a, i) => { // tag each edge with the neighbour across it (undefined = sea / frame)
+    const b = poly[(i + 1) % poly.length], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d = Math.hypot(m[0] - t.x, m[1] - t.y);
+    return { a, b, nb: seeds.find(q => q !== t && Math.abs(Math.hypot(m[0] - q.x, m[1] - q.y) - d) < 0.05)?.id };
+  });
+}
+let cells;
+for (let it = 0; it < 40; it++) {
+  const seeds = [...T, ...ocean];
+  cells = T.map(t => cell(t, seeds));
+  const bad = cells.flatMap((es, i) => es.filter(e => e.nb && T[i].id < e.nb && !R.ADJ[T[i].id].includes(e.nb))
+    .map(e => ({ x: (e.a[0] + e.b[0]) / 2, y: (e.a[1] + e.b[1]) / 2 })));
+  if (!bad.length) break;
+  ocean.push(...bad);
+}
+// jagged borders: deterministic midpoint displacement, keyed so both sides of a shared border match
+const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296 - .5; };
+function wob(a, b, key, amp, depth) { // points from a (included) to b (excluded)
+  if (!depth) return [a];
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, off = hash(key) * len * amp;
+  const m = [(a[0] + b[0]) / 2 - dy / len * off, (a[1] + b[1]) / 2 + dx / len * off];
+  return [...wob(a, m, key + 'a', amp, depth - 1), ...wob(m, b, key + 'b', amp, depth - 1)];
+}
+const touching = new Set();
+const shape = {};
+T.forEach((t, i) => {
+  const pts = cells[i].flatMap(({ a, b, nb }, j) => {
+    if (!nb) return wob(a, b, t.id + j, .55, 4); // coastline: rougher
+    touching.add([t.id, nb].sort().join());
+    const key = [t.id, nb].sort().join();
+    return t.id < nb ? wob(a, b, key, .3, 3) : [...wob(b, a, key, .3, 3), a].reverse().slice(0, -1);
+  });
+  shape[t.id] = 'M' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z';
+});
+
+// ---- map rendering ----
+let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const stars = Array.from({ length: 260 }, () => `<circle cx="${(rand() * W).toFixed(0)}" cy="${(rand() * H).toFixed(0)}" r="${(rand() ** 3 * 1.4 + .3).toFixed(2)}" opacity="${(.3 + rand() * .7).toFixed(2)}"/>`).join('');
+const lanes = R.EDGES.filter(([a, b]) => !touching.has([a, b].sort().join())).map(([a, b]) => {
   const A = R.BY_ID[a], B = R.BY_ID[b];
-  if (a === 'alaska' && b === 'kamchatka') { // wraps around the galaxy
-    el('line', { x1: A.x, y1: A.y, x2: 0, y2: A.y, class: 'edge', 'stroke-dasharray': '4 4' }, svg);
-    el('line', { x1: B.x, y1: B.y, x2: 1000, y2: B.y, class: 'edge', 'stroke-dasharray': '4 4' }, svg);
-  } else el('line', { x1: A.x, y1: A.y, x2: B.x, y2: B.y, class: 'edge' }, svg);
-}
-for (const [c, info] of Object.entries(R.CONTINENTS)) {
-  const ts = R.TERRS.filter(t => t.c === c);
-  const x = ts.reduce((m, t) => m + t.x, 0) / ts.length, y = Math.min(...ts.map(t => t.y)) - 28;
-  el('text', { x, y: Math.max(12, y), fill: info.hue, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, opacity: .8 }, svg)
-    .textContent = `${info.name.toUpperCase()} +${info.bonus}`;
-}
+  return a === 'alaska' && b === 'kamchatka' // wraps around the galaxy
+    ? `<path d="M${A.x},${A.y}H-10M${B.x},${B.y}H1010"/>` : `<path d="M${A.x},${A.y}L${B.x},${B.y}"/>`;
+}).join('');
+const LABEL_AT = { NA: [120, 22], SA: [150, 470], EU: [440, 18], AF: [445, 470], AS: [760, 20], OC: [880, 300] }; // open-space spots
+const contLabels = Object.entries(R.CONTINENTS).map(([c, info]) =>
+  `<text x="${LABEL_AT[c][0]}" y="${LABEL_AT[c][1]}" fill="${info.hue}" class="cl">${info.name.toUpperCase()} · +${info.bonus}</text>`).join('');
+svg.innerHTML = `<defs>
+  <radialGradient id="neb1"><stop offset="0" stop-color="#3b2a8a" stop-opacity=".55"/><stop offset="1" stop-color="#3b2a8a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="neb2"><stop offset="0" stop-color="#0e6a8a" stop-opacity=".45"/><stop offset="1" stop-color="#0e6a8a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="neb3"><stop offset="0" stop-color="#8a1f5a" stop-opacity=".35"/><stop offset="1" stop-color="#8a1f5a" stop-opacity="0"/></radialGradient>
+  <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#8cf" stroke-width=".4"/></pattern>
+  <filter id="relief" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="5" seed="11"/>
+    <feDiffuseLighting lighting-color="#fff" surfaceScale="5"><feDistantLight azimuth="225" elevation="48"/></feDiffuseLighting></filter>
+  <filter id="glow" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="7"/></filter>
+  <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000" flood-opacity=".8"/></filter>
+  <clipPath id="land">${T.map(t => `<path d="${shape[t.id]}"/>`).join('')}</clipPath>
+</defs>
+<rect width="${W}" height="${H}" fill="#03050d"/>
+<ellipse cx="250" cy="170" rx="380" ry="230" fill="url(#neb1)"/><ellipse cx="800" cy="420" rx="360" ry="220" fill="url(#neb2)"/><ellipse cx="560" cy="60" rx="260" ry="140" fill="url(#neb3)"/>
+<g fill="#fff">${stars}</g>
+<rect width="${W}" height="${H}" fill="url(#grid)" opacity=".07"/>
+${Object.entries(R.CONTINENTS).map(([c, i]) => `<g filter="url(#glow)" fill="${i.hue}" stroke="${i.hue}" stroke-width="16" opacity=".45">${T.filter(t => t.c === c).map(t => `<path d="${shape[t.id]}"/>`).join('')}</g>`).join('')}
+<g class="lanes">${lanes}</g>
+<g filter="url(#shadow)" id="terrs">${T.map(t => `<path class="terr" data-id="${t.id}" d="${shape[t.id]}" tabindex="0" role="button" aria-label="${t.name}"><title>${t.name} (${R.CONTINENTS[t.c].name})</title></path>`).join('')}</g>
+<g clip-path="url(#land)" pointer-events="none" style="mix-blend-mode:multiply" opacity=".8"><rect width="${W}" height="${H}" filter="url(#relief)"/></g>
+${Object.entries(R.CONTINENTS).map(([c, i]) => `<g fill="none" stroke="${i.hue}" stroke-width="1.6" opacity=".9" pointer-events="none">${T.filter(t => t.c === c).map(t => `<path d="${shape[t.id]}"/>`).join('')}</g>`).join('')}
+<g pointer-events="none">${contLabels}${T.map(t => `<g class="badge" data-id="${t.id}"><circle cx="${t.x}" cy="${t.y}" r="12"/><text x="${t.x}" y="${t.y}" class="n"></text><text x="${t.x}" y="${t.y + 23}" class="l">${t.name}</text></g>`).join('')}</g>`;
+
 const nodes = {};
-for (const t of R.TERRS) {
-  const g = el('g', { class: 'node', tabindex: 0, role: 'button' }, svg);
-  el('circle', { cx: t.x, cy: t.y, r: 21, fill: R.CONTINENTS[t.c].hue, opacity: .22 }, g);
-  const o = el('circle', { cx: t.x, cy: t.y, r: 14, class: 'o' }, g);
-  const n = el('text', { x: t.x, y: t.y, class: 'n' }, g);
-  el('text', { x: t.x, y: t.y + 30, class: 'l' }, g).textContent = t.name;
-  el('title', {}, g).textContent = `${t.name} (${R.CONTINENTS[t.c].name})`;
+for (const t of T) {
+  const g = svg.querySelector(`.terr[data-id="${t.id}"]`), b = svg.querySelector(`.badge[data-id="${t.id}"]`);
   g.addEventListener('click', e => onTerr(t.id, e));
-  g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') onTerr(t.id, e); });
-  nodes[t.id] = { g, o, n };
+  g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTerr(t.id, e); } });
+  nodes[t.id] = { g, b, o: b.querySelector('circle'), n: b.querySelector('.n') };
 }
 
 // ---- setup dialog ----
@@ -147,12 +221,15 @@ function render() {
   const p = s.players[s.cur];
   if (shownFor !== s.cur) { showObj = false; shownFor = s.cur; }
   for (const t of R.TERRS) {
-    const { g, o, n } = nodes[t.id], f = R.FACTIONS[s.players[s.owner[t.id]].color];
-    o.setAttribute('fill', f.color);
-    n.setAttribute('fill', f.color === '#fdd835' ? '#000' : '#fff');
+    const { g, b, o, n } = nodes[t.id], f = R.FACTIONS[s.players[s.owner[t.id]].color];
+    g.style.fill = f.color;
+    o.style.stroke = f.color;
     n.textContent = s.armies[t.id];
-    g.classList.toggle('sel', t.id === sel || t.id === s.pending?.from);
-    g.classList.toggle('tgt', t.id === fortTo || t.id === s.pending?.to || (s.phase === 'attack' && sel && R.ADJ[sel].includes(t.id) && s.owner[t.id] !== s.cur));
+    const isSel = t.id === sel || t.id === s.pending?.from;
+    const isTgt = t.id === fortTo || t.id === s.pending?.to || (s.phase === 'attack' && sel && R.ADJ[sel].includes(t.id) && s.owner[t.id] !== s.cur);
+    g.classList.toggle('sel', isSel); b.classList.toggle('sel', isSel);
+    g.classList.toggle('tgt', isTgt); b.classList.toggle('tgt', isTgt);
+    if (isSel || isTgt) g.parentNode.appendChild(g); // bring highlighted outline on top
   }
   let h = `<h1>Galactic Conquest</h1><div class="box"><b>${dot(p)}${p.name}</b>${p.ai ? ' <span class="muted">(IA)</span>' : ''}<br><span class="muted">${PHASE[s.phase]}</span></div>`;
   if (s.phase === 'over') {
