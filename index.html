@@ -7,64 +7,87 @@
 <style>
   :root { color-scheme: dark; --bg: #05060f; --panel: #0c1024; --line: #24305a; --fg: #dfe6ff; --dim: #8b95b8; --acc: #6cf; }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; color: var(--fg); display: flex; min-height: 100vh;
-    background: var(--bg) radial-gradient(1px 1px at 20% 30%, #fff8, transparent), radial-gradient(1px 1px at 70% 80%, #fff6, transparent),
-      radial-gradient(ellipse at 30% 20%, #1a1f4a 0, transparent 60%), radial-gradient(ellipse at 80% 70%, #2a1240 0, transparent 55%); }
-  main { flex: 1; min-width: 0; display: flex; align-items: center; }
+  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; color: var(--fg); background: var(--bg); display: flex; min-height: 100vh; }
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   svg { width: 100%; height: auto; display: block; user-select: none; }
-  aside { width: 320px; padding: 14px; background: #0c1024e6; border-left: 1px solid var(--line); overflow: auto; max-height: 100vh; }
+  aside { width: 300px; padding: 14px; background: var(--panel); border-left: 1px solid var(--line); overflow: auto; max-height: 100vh; }
   @media (max-width: 860px) { body { flex-direction: column; } aside { width: auto; max-height: none; border-left: 0; border-top: 1px solid var(--line); } }
-  h1 { font-size: 18px; margin: 0 0 8px; letter-spacing: .08em; text-transform: uppercase; color: var(--acc); }
-  h2 { font-size: 13px; margin: 14px 0 6px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
-  button, select, input { font: inherit; color: var(--fg); background: #18204a; border: 1px solid #34407a; border-radius: 6px; padding: 6px 10px; }
-  button { cursor: pointer; } button:hover:not(:disabled) { background: #22306a; } button:disabled { opacity: .45; cursor: default; }
-  button.primary { background: #1d5fa8; border-color: #3a86d8; }
+  h1 { font-size: 17px; margin: 0 0 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--acc); }
+  h3 { font-size: 12px; margin: 16px 0 6px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+  button, select, input { font: inherit; color: var(--fg); background: #18204a; border: 1px solid #34407a; border-radius: 7px; padding: 7px 12px; }
+  button { cursor: pointer; } button:hover:not(:disabled) { background: #22306a; } button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: #1d6fd0; border-color: #4a9af0; font-weight: 600; }
+  button.danger { background: #b3261e; border-color: #e5534b; font-weight: 600; }
+  button.on { background: #1d6fd0; border-color: #4a9af0; }
   .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 6px; border: 1px solid #fff6; }
-  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
   .muted { color: var(--dim); }
   .box { background: #0008; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
-  .dice span { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 4px; margin: 1px; font-weight: 700; }
-  .dice .a { background: #c62828; } .dice .d { background: #1565c0; }
-  #log { font-size: 12px; max-height: 180px; overflow: auto; color: var(--dim); }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; } td { padding: 2px 4px; } .dead { opacity: .4; text-decoration: line-through; }
-  .card { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 2px 0; }
-  .terr { cursor: pointer; stroke: #0a0d1a; stroke-width: 1.2; stroke-linejoin: round; transition: fill .3s, filter .15s; outline: none; }
+  #log { font-size: 12px; max-height: 200px; overflow: auto; color: var(--dim); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; } td { padding: 3px 4px; } .dead { opacity: .4; text-decoration: line-through; } tr.cur td { background: #ffffff10; }
+  .card { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 3px 0; }
+  .steps { display: flex; gap: 4px; margin-top: 8px; } .steps span { flex: 1; text-align: center; font-size: 11px; padding: 3px 0; border-radius: 4px; background: #ffffff0d; color: var(--dim); }
+  .steps span.on { background: #1d6fd0; color: #fff; font-weight: 600; }
+
+  /* top action bar */
+  #bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; min-height: 58px; background: linear-gradient(#0c1024, #0c1024cc); border-bottom: 1px solid var(--line); }
+  #hint { flex: 1; font-size: 15px; } #hint b { color: #fff; }
+
+  /* map */
+  .terr { cursor: pointer; stroke: #0a0d1a; stroke-width: 1.4; stroke-linejoin: round; transition: fill .3s, filter .15s; outline: none; }
   .terr:hover, .terr:focus-visible { filter: brightness(1.25) saturate(1.1); }
   .terr.sel { stroke: #fff; stroke-width: 3; filter: brightness(1.3); }
-  .terr.tgt { stroke: #fff; stroke-width: 2.2; stroke-dasharray: 6 4; animation: march .8s linear infinite; }
+  .terr.tgt { stroke: #fff; stroke-width: 2.4; stroke-dasharray: 6 4; animation: march .8s linear infinite; }
   @keyframes march { to { stroke-dashoffset: -20; } }
   .badge circle { fill: #0a0e20; stroke-width: 3; transition: stroke .3s; }
   .badge.sel circle { fill: #fff; } .badge.sel .n { fill: #000; }
   .badge.tgt circle { animation: pulse 1s ease-in-out infinite alternate; }
-  @keyframes pulse { to { fill: #5a1a1a; } }
+  @keyframes pulse { to { fill: #6a1a1a; } }
   .badge .n { font: 700 12px system-ui; fill: #fff; text-anchor: middle; dominant-baseline: central; }
-  .badge .l { font: 600 8.5px system-ui; fill: #e8edff; text-anchor: middle; paint-order: stroke; stroke: #000c; stroke-width: 2.5px; letter-spacing: .02em; }
+  .badge .l { font: 600 9px system-ui; fill: #f0f3ff; text-anchor: middle; paint-order: stroke; stroke: #000d; stroke-width: 3px; }
   .cl { font: 800 11px system-ui; text-anchor: middle; letter-spacing: .14em; paint-order: stroke; stroke: #000; stroke-width: 3px; }
   .lanes path { stroke: #9fd8ff; stroke-width: 1.4; stroke-dasharray: 2 5; stroke-linecap: round; fill: none; opacity: .7; }
-  dialog { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; max-width: 460px; }
-  dialog::backdrop { background: #000b; }
+
+  /* modals */
+  dialog { background: var(--panel); color: var(--fg); border: 1px solid #34407a; border-radius: 14px; width: min(440px, 92vw); padding: 20px 22px; box-shadow: 0 20px 60px #000c; }
+  dialog::backdrop { background: #000a; backdrop-filter: blur(2px); }
+  dialog h2 { margin: 0 0 10px; font-size: 20px; }
+  .big { font-size: 34px; font-weight: 800; color: #fff; margin: 6px 0; }
+  .vs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; text-align: center; margin: 8px 0 12px; }
+  .vs .side { background: #0008; border-radius: 10px; padding: 8px; border-top: 4px solid; }
+  .vs .army { font-size: 28px; font-weight: 800; }
+  .dice { display: flex; justify-content: center; gap: 6px; min-height: 44px; font-size: 42px; line-height: 1; }
+  .dice span { display: inline-block; animation: roll .35s ease-out; }
+  .dice .a { color: #ff5a5a; } .dice .d { color: #5aa8ff; }
+  .dice .lost { opacity: .35; }
+  @keyframes roll { from { transform: rotate(-200deg) scale(.4); opacity: 0; } }
+  .result { text-align: center; min-height: 22px; margin: 4px 0 10px; }
+  input[type=range] { flex: 1; padding: 0; }
+  ul { margin: 6px 0; padding-left: 18px; }
 </style>
 </head>
 <body>
-<main><svg id="map" viewBox="0 0 1000 540" aria-label="Mappa galattica"></svg></main>
+<main>
+  <div id="bar"><div id="hint"></div><div id="actions" class="row" style="margin:0"></div></div>
+  <svg id="map" viewBox="0 0 1000 540" aria-label="Mappa galattica"></svg>
+</main>
 <aside id="panel"></aside>
 
 <dialog id="setup">
   <form method="dialog">
-    <h1>Galactic Conquest</h1>
+    <h2>Galactic Conquest</h2>
     <p class="muted">Regole del Risiko italiano: 3–6 fazioni, obiettivi segreti, difesa con 3 dadi.</p>
     <div id="seats"></div>
     <div class="row"><button class="primary" value="go">Inizia la partita</button></div>
   </form>
 </dialog>
+<dialog id="modal"><div id="mbody"></div></dialog>
 
 <script type="module">
 import * as R from './rules.js';
 
 const $ = q => document.querySelector(q);
-const svg = $('#map'), panel = $('#panel');
-const NS = 'http://www.w3.org/2000/svg';
-let s, sel = null, fortTo = null, dice = 3, last = null, showObj = false, shownFor = -1;
+const svg = $('#map'), panel = $('#panel'), dlg = $('#modal');
 
 // ---- map geometry (built once) ----
 // Territory shapes = Voronoi cells of the territory points. A grid of invisible "ocean" points carves
@@ -113,10 +136,10 @@ const touching = new Set();
 const shape = {};
 T.forEach((t, i) => {
   const pts = cells[i].flatMap(({ a, b, nb }, j) => {
-    if (!nb) return wob(a, b, t.id + j, .55, 4); // coastline: rougher
+    if (!nb) return wob(a, b, t.id + j, .28, 3); // coastline: rougher
     touching.add([t.id, nb].sort().join());
     const key = [t.id, nb].sort().join();
-    return t.id < nb ? wob(a, b, key, .3, 3) : [...wob(b, a, key, .3, 3), a].reverse().slice(0, -1);
+    return t.id < nb ? wob(a, b, key, .12, 2) : [...wob(b, a, key, .12, 2), a].reverse().slice(0, -1);
   });
   shape[t.id] = 'M' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z';
 });
@@ -168,94 +191,232 @@ $('#seats').innerHTML = R.FACTIONS.map((f, i) => `
   <span class="dot" style="background:${f.color}"></span>
   <input id="nm${i}" value="${f.name}" size="16" aria-label="Nome">
   <select id="ai${i}" aria-label="Controllo"><option value="0">Umano</option><option value="1" ${i ? 'selected' : ''}>IA</option></select></div>`).join('');
+
+let s, sel = null, aiHL = {}, aiMsg = '', seen, lastSeen, aiTimer = null;
+let speed = +(localStorage.gcSpeed || 900), tips = localStorage.gcTips !== '0';
+
 $('#setup').addEventListener('close', () => {
   const seats = R.FACTIONS.map((_, i) => ({ on: $('#on' + i).checked, name: $('#nm' + i).value.trim(), ai: $('#ai' + i).value === '1', faction: i })).filter(p => p.on);
   if (seats.length < 3 || seats.length > 6) { alert('Seleziona da 3 a 6 fazioni.'); return $('#setup').showModal(); }
-  s = R.newGame(seats); sel = fortTo = last = null;
-  render(); maybeAI();
+  s = R.newGame(seats); sel = null; aiHL = {}; aiMsg = ''; seen = new Set(); lastSeen = {};
+  next();
 });
 $('#setup').showModal();
 
-// ---- interaction ----
-function onTerr(id, e) {
-  if (!s || s.phase === 'over' || s.players[s.cur].ai) return;
-  const mine = s.owner[id] === s.cur;
-  if (s.phase === 'setup' || s.phase === 'reinforce') R.place(s, id, e.shiftKey ? 5 : 1);
-  else if (s.phase === 'attack') {
-    if (mine) sel = s.armies[id] > 1 ? id : null;
-    else if (sel && R.ADJ[sel].includes(id)) { last = R.attack(s, sel, id, dice); if (s.armies[sel] < 2) sel = null; }
-  } else if (s.phase === 'fortify' && mine) {
-    if (sel && sel !== id && R.ADJ[sel].includes(id) && s.armies[sel] > 1) fortTo = id;
-    else { sel = s.armies[id] > 1 ? id : null; fortTo = null; }
+// ---- helpers ----
+const P = i => s.players[i];
+const fac = p => R.FACTIONS[p.color];
+const dot = p => `<span class="dot" style="background:${fac(p).color}"></span>`;
+const tn = id => `<b>${R.BY_ID[id].name}</b>`;
+const human = () => s && s.phase !== 'over' && !P(s.cur).ai;
+const FACE = '⚀⚁⚂⚃⚄⚅';
+const KIND = { fante: '🪖 Fante', cavaliere: '🛸 Cavaliere', cannone: '💥 Cannone', jolly: '🌀 Jolly' };
+const modalOpen = () => dlg.open || $('#setup').open;
+
+// after every change: redraw, show the phase window if a new phase began, let the AI move
+function next() { render(); phaseIntro(); maybeAI(); }
+
+// ---- generic modal ----
+let mHandler = null;
+function modal(html, handler) { $('#mbody').innerHTML = html; mHandler = handler; if (!dlg.open) dlg.showModal(); dlg.querySelector('[autofocus]')?.focus(); }
+function closeModal() { mHandler = null; dlg.close(); next(); }
+dlg.addEventListener('click', e => { const m = e.target.closest('[data-m]')?.dataset.m; if (m && mHandler) mHandler(m); });
+dlg.addEventListener('cancel', e => { e.preventDefault(); mHandler?.('esc'); });
+dlg.addEventListener('input', e => { if (e.target.id === 'amt') $('#amtv').textContent = e.target.value; });
+
+// ---- phase windows ----
+function phaseIntro() {
+  if (!s || modalOpen()) return;
+  if (s.phase === 'over') return winner();
+  if (P(s.cur).ai) return;
+  const key = s.phase === 'setup' ? 'setup' + s.cur : `${s.turn}:${s.phase}`;
+  if (seen.has(key)) return;
+  seen.add(key);
+  const p = P(s.cur), ok = label => `<div class="row" style="justify-content:flex-end"><button class="primary" data-m="ok" autofocus>${label}</button></div>`;
+  if (s.phase === 'setup') return modal(`<h2>${dot(p)}Schieramento iniziale</h2>
+    <p>I territori sono stati distribuiti a caso. A turno, ogni fazione piazza <b>3 armate</b> sui propri territori finché le riserve non finiscono.</p>
+    <p>Ti restano <b>${p.reserve}</b> armate. Clicca un tuo territorio per piazzarne una.</p>
+    <p class="muted">Il tuo obiettivo segreto è nel pannello a destra: decidi dove schierarti in base a quello.</p>${ok('Inizia lo schieramento')}`, closeModal);
+  if (s.phase === 'reinforce') {
+    const n = R.owned(s, s.cur).length, conts = Object.entries(R.CONTINENTS).filter(([c]) => R.ownsContinent(s, s.cur, c));
+    const news = s.log.slice(lastSeen[s.cur] || 0).filter(l => /conquista|☠/.test(l) && !l.startsWith(p.name)).slice(-8);
+    aiMsg = '';
+    lastSeen[s.cur] = s.log.length;
+    const set = R.bestSet(p.cards);
+    return modal(`<h2>${dot(p)}Turno di ${p.name}</h2>
+      ${news.length ? `<div class="box"><b>Dall'ultimo turno</b><ul>${news.map(l => `<li>${l}</li>`).join('')}</ul></div>` : ''}
+      <div class="big">+${s.toPlace} armate</div>
+      <ul><li>${n} territori ÷ 3 = ${Math.floor(n / 3)}</li>${conts.map(([, c]) => `<li>${c.name} completo: +${c.bonus}</li>`).join('')}</ul>
+      ${set ? `<p>🃏 Hai un <b>tris</b> da giocare: lo trovi nelle carte nel pannello a destra.</p>` : ''}
+      <p class="muted">Clicca i tuoi territori per piazzarle (Maiusc+clic = +5).</p>${ok('Piazza le armate')}`, closeModal);
   }
-  render(); maybeAI();
+  if (!tips) return;
+  const off = `<label class="muted" style="font-size:12px"><input type="checkbox" onchange="localStorage.gcTips=this.checked?'0':'1'"> non mostrare più questi suggerimenti</label>`;
+  if (s.phase === 'attack') return modal(`<h2>⚔ Fase d'attacco</h2>
+    <p>Clicca un tuo territorio con almeno <b>2 armate</b>, poi un territorio <b>nemico confinante</b>: si apre la battaglia.</p>
+    <p>Attacchi con fino a 3 dadi (un'armata resta sempre a casa), il difensore si difende con fino a 3. I dadi più alti si confrontano a coppie: <b>il pareggio vince il difensore</b>.</p>
+    <p>Puoi attaccare quante volte vuoi. Se conquisti almeno un territorio, a fine turno peschi una carta.</p>${off}${ok('Ho capito')}`, () => { tips = localStorage.gcTips !== '0'; closeModal(); });
+  if (s.phase === 'fortify') return modal(`<h2>🚀 Spostamento strategico</h2>
+    <p>Puoi fare <b>un solo spostamento</b> di armate da un tuo territorio a un altro tuo territorio <b>confinante</b>. Poi il turno passa.</p>
+    <p class="muted">Se non vuoi spostare nulla, premi «Termina turno».</p>${off}${ok('Ho capito')}`, () => { tips = localStorage.gcTips !== '0'; closeModal(); });
 }
 
-panel.addEventListener('click', e => {
-  const act = e.target.dataset?.act; if (!act) return;
-  if (act === 'attack') { R.beginAttack(s); sel = null; }
-  if (act === 'endAttack') { R.endAttack(s); sel = fortTo = null; }
-  if (act === 'endTurn') { R.endTurn(s); sel = fortTo = last = null; }
-  if (act === 'move') R.moveAfterConquest(s, +$('#amt').value);
-  if (act === 'fortify') { R.fortify(s, sel, fortTo, +$('#amt').value); sel = fortTo = last = null; }
-  if (act === 'trade') R.trade(s, [...panel.querySelectorAll('.card input:checked')].map(c => +c.value));
-  if (act === 'obj') showObj = !showObj;
-  if (act === 'new') return $('#setup').showModal();
-  render(); maybeAI();
-});
-panel.addEventListener('change', e => { if (e.target.id === 'dice') dice = +e.target.value; if (e.target.id === 'amt') $('#amtv').textContent = e.target.value; });
+function winner() {
+  const w = P(s.winner);
+  modal(`<h2>★ ${dot(w)}${w.name} vince!</h2><p>Obiettivo raggiunto: ${R.objectiveText(s, s.winner)}</p>
+    <div class="row" style="justify-content:flex-end"><button data-m="close">Guarda la mappa</button><button class="primary" data-m="new" autofocus>Nuova partita</button></div>`,
+    m => { mHandler = null; dlg.close(); render(); if (m === 'new') $('#setup').showModal(); });
+}
 
+// ---- battle window ----
+let bt = null;
+function battle(from, to) { bt = { from, to, dice: Math.min(3, s.armies[from] - 1), last: null, note: '' }; drawBattle(); }
+function drawBattle() {
+  const { from, to, last } = bt, A = s.armies[from], D = s.armies[to];
+  const me = P(s.cur), foe = P(s.owner[to]), won = s.owner[to] === s.cur;
+  const side = (id, p, n) => `<div class="side" style="border-color:${fac(p).color}">${tn(id)}<div class="army">${n}</div><span class="muted">${p.name}</span></div>`;
+  const dice = last ? `<div class="dice">${last.ad.map((v, i) => `<span class="a ${i < last.dd.length && v <= last.dd[i] ? 'lost' : ''}">${FACE[v - 1]}</span>`).join('')}
+      <span class="muted" style="font-size:16px;align-self:center">vs</span>
+      ${last.dd.map((v, i) => `<span class="d ${i < last.ad.length && last.ad[i] > v ? 'lost' : ''}">${FACE[v - 1]}</span>`).join('')}</div>` : '<div class="dice"></div>';
+  let h = `<h2>⚔ Battaglia</h2><div class="vs">${side(from, me, A)}<b>→</b>${won ? side(to, me, D) : side(to, foe, D)}</div>${dice}
+    <div class="result">${bt.note || (last ? `Perdi <b>${last.al}</b> · il nemico perde <b>${last.dl}</b>` : 'Scegli quanti dadi lanciare.')}</div>`;
+  if (s.phase === 'over') return closeBattle();
+  if (s.phase === 'move') {
+    const min = D, max = D + A - 1;
+    h += `<p>🏴 <b>Territorio conquistato!</b> Quante armate vuoi in ${tn(to)}?</p>
+      <div class="row"><input type="range" id="amt" min="${min}" max="${max}" value="${max}" autofocus><b id="amtv">${max}</b></div>
+      <div class="row" style="justify-content:flex-end"><button class="primary" data-m="move">Conferma</button></div>`;
+  } else if (won) {
+    h += `<p>🏴 <b>Territorio conquistato!</b></p><div class="row" style="justify-content:flex-end"><button class="primary" data-m="close" autofocus>Continua</button></div>`;
+  } else {
+    const max = Math.min(3, A - 1);
+    bt.dice = Math.min(bt.dice, max);
+    h += `<div class="row">Dadi: ${[1, 2, 3].map(d => `<button data-m="d${d}" class="${d === bt.dice ? 'on' : ''}" ${d > max ? 'disabled' : ''}>${d}</button>`).join('')}</div>
+      <div class="row" style="justify-content:flex-end"><button data-m="close">Ritirata</button>
+      <button data-m="blitz" ${A < 2 ? 'disabled' : ''}>Blitz ⚡</button>
+      <button class="danger" data-m="roll" ${A < 2 ? 'disabled' : ''} autofocus>Lancia i dadi</button></div>
+      ${A < 2 ? '<p class="muted">Non hai più armate sufficienti per attaccare da qui.</p>' : ''}`;
+  }
+  modal(h, m => {
+    if (m[0] === 'd') bt.dice = +m[1];
+    if (m === 'roll') { bt.last = R.attack(s, bt.from, bt.to, bt.dice); bt.note = ''; }
+    if (m === 'blitz') { // keep rolling until conquest or out of armies
+      let n = 0, al = 0, dl = 0;
+      while (s.phase === 'attack' && s.owner[bt.to] !== s.cur && s.armies[bt.from] >= 2) { bt.last = R.attack(s, bt.from, bt.to, 3); n++; al += bt.last.al; dl += bt.last.dl; }
+      bt.note = `Blitz: ${n} lanci · perdi <b>${al}</b> · il nemico perde <b>${dl}</b>`;
+    }
+    if (m === 'move') { R.moveAfterConquest(s, +$('#amt').value - s.armies[bt.to]); return closeBattle(); }
+    if (m === 'close' || m === 'esc') { if (s.phase === 'move') return; return closeBattle(); }
+    render(); drawBattle();
+  });
+}
+function closeBattle() { if (s.armies[bt.from] < 2) sel = null; bt = null; closeModal(); }
+
+function fortifyWindow(from, to) {
+  const max = s.armies[from] - 1;
+  modal(`<h2>🚀 Spostamento strategico</h2><p>Da ${tn(from)} (${s.armies[from]}) a ${tn(to)} (${s.armies[to]})</p>
+    <div class="row"><input type="range" id="amt" min="1" max="${max}" value="${max}" autofocus><b id="amtv">${max}</b></div>
+    <p class="muted">Dopo lo spostamento il turno passa alla fazione successiva.</p>
+    <div class="row" style="justify-content:flex-end"><button data-m="close">Annulla</button><button class="primary" data-m="go">Sposta e termina il turno</button></div>`,
+    m => { if (m === 'go') { R.fortify(s, from, to, +$('#amt').value); sel = null; } closeModal(); });
+}
+
+// ---- map clicks ----
+function onTerr(id, e) {
+  if (!human() || modalOpen()) return;
+  const mine = s.owner[id] === s.cur;
+  if (s.phase === 'setup' || s.phase === 'reinforce') { if (mine) R.place(s, id, e.shiftKey ? 5 : 1); }
+  else if (s.phase === 'attack') {
+    if (mine) sel = s.armies[id] > 1 && sel !== id ? id : null;
+    else if (sel && R.ADJ[sel].includes(id)) return battle(sel, id);
+  } else if (s.phase === 'fortify' && mine) {
+    if (sel && sel !== id && R.ADJ[sel].includes(id)) return fortifyWindow(sel, id);
+    sel = s.armies[id] > 1 && sel !== id ? id : null;
+  }
+  next();
+}
+
+// ---- top bar + side panel actions ----
+document.body.addEventListener('click', e => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (!act || !s) return;
+  if (act === 'new') return $('#setup').showModal();
+  if (act === 'obj') { e.target.closest('.box').querySelector('.secret').hidden ^= 1; return; }
+  if (!human()) return;
+  if (act === 'attack') R.beginAttack(s);
+  if (act === 'endAttack') R.endAttack(s);
+  if (act === 'endTurn') R.endTurn(s);
+  if (act === 'trade') R.trade(s, [...panel.querySelectorAll('.card input:checked')].map(c => +c.value));
+  sel = null;
+  next();
+});
+panel.addEventListener('change', e => {
+  if (e.target.id === 'speed') localStorage.gcSpeed = speed = +e.target.value;
+  if (e.target.id === 'tips') localStorage.gcTips = (tips = e.target.checked) ? '1' : '0';
+});
+
+// ---- AI pacing: one action at a time, highlighted on the map ----
 function maybeAI() {
-  if (s.phase === 'over' || !s.players[s.cur].ai) return;
-  setTimeout(() => { R.aiTurn(s); last = null; render(); maybeAI(); }, s.phase === 'setup' ? 60 : 450);
+  if (aiTimer || !s || s.phase === 'over' || !P(s.cur).ai || modalOpen()) return;
+  aiTimer = setTimeout(() => {
+    aiTimer = null;
+    const me = P(s.cur), r = R.aiStep(s);
+    aiHL = {};
+    if (r.type === 'place') { aiHL = { from: r.id }; aiMsg = r.n ? `rinforza ${tn(r.id)} con ${r.n} armate` : `schiera in ${tn(r.id)}`; }
+    if (r.type === 'trade') aiMsg = `gioca un tris di carte: +${r.v} armate`;
+    if (r.type === 'attack') { aiHL = { from: r.from, to: r.to }; aiMsg = `attacca ${tn(r.to)} da ${tn(r.from)}: <span style="color:#ff6b6b">${r.ad.map(v => FACE[v - 1]).join('')}</span> vs <span style="color:#6bb0ff">${r.dd.map(v => FACE[v - 1]).join('')}</span>${r.conquered ? ' — <b>conquistato!</b>' : ''}`; }
+    if (r.type === 'fortify') { aiHL = { from: r.from, to: r.to }; aiMsg = `sposta armate da ${tn(r.from)} a ${tn(r.to)}`; }
+    if (r.type === 'phase' || r.type === 'end' || r.type === 'move') aiMsg = '';
+    aiMsg = aiMsg && `${dot(me)}<b>${me.name}</b> ${aiMsg}`;
+    next();
+  }, s.phase === 'setup' ? speed / 4 : ['phase', 'move'].includes(s.phase) ? speed / 3 : speed);
 }
 
 // ---- render ----
-const fac = p => R.FACTIONS[p.color];
-const dot = p => `<span class="dot" style="background:${fac(p).color}"></span>`;
-const PHASE = { setup: 'Schieramento', reinforce: 'Rinforzi', attack: 'Attacco', move: 'Spostamento dopo conquista', fortify: 'Spostamento strategico', over: 'Fine partita' };
-const KIND = { fante: '🪖 Fante', cavaliere: '🛸 Cavaliere', cannone: '💥 Cannone', jolly: '🌀 Jolly' };
-const slider = (max, val) => `<div class="row"><input type="range" id="amt" min="${s.phase === 'move' ? 0 : 1}" max="${max}" value="${val}" aria-label="Armate da spostare"><b id="amtv">${val}</b></div>`;
-
+const STEPS = [['reinforce', 'Rinforzi'], ['attack', 'Attacco'], ['fortify', 'Spostamento']];
 function render() {
-  const p = s.players[s.cur];
-  if (shownFor !== s.cur) { showObj = false; shownFor = s.cur; }
+  const p = P(s.cur), hl = human() ? { from: sel || bt?.from, to: bt?.to } : aiHL;
   for (const t of R.TERRS) {
-    const { g, b, o, n } = nodes[t.id], f = R.FACTIONS[s.players[s.owner[t.id]].color];
-    g.style.fill = f.color;
-    o.style.stroke = f.color;
-    n.textContent = s.armies[t.id];
-    const isSel = t.id === sel || t.id === s.pending?.from;
-    const isTgt = t.id === fortTo || t.id === s.pending?.to || (s.phase === 'attack' && sel && R.ADJ[sel].includes(t.id) && s.owner[t.id] !== s.cur);
+    const { g, b, o, n } = nodes[t.id], f = R.FACTIONS[P(s.owner[t.id]).color];
+    g.style.fill = f.color; o.style.stroke = f.color; n.textContent = s.armies[t.id];
+    const isSel = t.id === hl.from;
+    const isTgt = t.id === hl.to || (human() && s.phase === 'attack' && sel && !bt && R.ADJ[sel].includes(t.id) && s.owner[t.id] !== s.cur)
+      || (human() && s.phase === 'fortify' && sel && R.ADJ[sel].includes(t.id) && s.owner[t.id] === s.cur);
     g.classList.toggle('sel', isSel); b.classList.toggle('sel', isSel);
-    g.classList.toggle('tgt', isTgt); b.classList.toggle('tgt', isTgt);
-    if (isSel || isTgt) g.parentNode.appendChild(g); // bring highlighted outline on top
+    g.classList.toggle('tgt', !!isTgt); b.classList.toggle('tgt', !!isTgt);
+    if (isSel || isTgt) g.parentNode.appendChild(g);
   }
-  let h = `<h1>Galactic Conquest</h1><div class="box"><b>${dot(p)}${p.name}</b>${p.ai ? ' <span class="muted">(IA)</span>' : ''}<br><span class="muted">${PHASE[s.phase]}</span></div>`;
-  if (s.phase === 'over') {
-    const w = s.players[s.winner];
-    h += `<div class="box"><b>★ ${dot(w)}${w.name} vince!</b><br>${R.objectiveText(s, s.winner)}</div><button class="primary" data-act="new">Nuova partita</button>`;
-  } else if (!p.ai) {
-    if (s.phase === 'setup') h += `<p>Clicca un tuo territorio per piazzare un'armata. Riserva: <b>${p.reserve}</b>, ancora <b>${3 - s.placed}</b> in questo giro.</p>`;
-    if (s.phase === 'reinforce') h += `<p>Armate da piazzare: <b>${s.toPlace}</b><br><span class="muted">Clic = +1, Maiusc+clic = +5</span></p>
-      <button class="primary" data-act="attack" ${s.toPlace ? 'disabled' : ''}>Passa all'attacco</button>`;
-    if (s.phase === 'attack') h += `<p>${sel ? `Da <b>${R.BY_ID[sel].name}</b>: clicca un territorio nemico confinante.` : 'Scegli un tuo territorio con almeno 2 armate.'}</p>
-      <div class="row">Dadi <select id="dice">${[3, 2, 1].map(d => `<option ${d === dice ? 'selected' : ''}>${d}</option>`).join('')}</select>
-      <button data-act="endAttack">Fine attacchi</button></div>`;
-    if (s.phase === 'move') { const max = s.armies[s.pending.from] - 1; h += `<p>Conquistato! Sposta altre armate in <b>${R.BY_ID[s.pending.to].name}</b>:</p>${slider(max, 0)}<button class="primary" data-act="move">Conferma</button>`; }
-    if (s.phase === 'fortify') {
-      h += `<p>${!sel ? 'Scegli un territorio da cui spostare (opzionale).' : !fortTo ? `Da <b>${R.BY_ID[sel].name}</b>: scegli un tuo territorio confinante.` : `<b>${R.BY_ID[sel].name}</b> → <b>${R.BY_ID[fortTo].name}</b>`}</p>`;
-      if (sel && fortTo) h += slider(s.armies[sel] - 1, s.armies[sel] - 1) + `<button class="primary" data-act="fortify">Sposta e termina</button> `;
-      h += `<button data-act="endTurn">Termina turno</button>`;
-    }
-    if (last) h += `<div class="box dice">${last.ad.map(v => `<span class="a">${v}</span>`).join('')} vs ${last.dd.map(v => `<span class="d">${v}</span>`).join('')}<br>
-      <span class="muted">Perdi ${last.al}, il difensore perde ${last.dl}${last.conquered ? ' — conquistato!' : ''}</span></div>`;
-    h += `<h2>Obiettivo segreto</h2><button data-act="obj">${showObj ? 'Nascondi' : 'Mostra'}</button>${showObj ? `<div class="box">${R.objectiveText(s, s.cur)}</div>` : ''}`;
-    h += `<h2>Carte (${p.cards.length})</h2>` + (p.cards.map((c, i) => `<label class="card"><input type="checkbox" value="${i}">${KIND[c.kind]}${c.t ? ` <span class="muted">${R.BY_ID[c.t].name}</span>` : ''}</label>`).join('') || '<span class="muted">Nessuna carta</span>');
-    if (s.phase === 'reinforce' && p.cards.length >= 3) h += `<div class="row"><button data-act="trade">Gioca tris</button><span class="muted">4·6·8·10·12 +2 per territorio posseduto</span></div>`;
+
+  // top bar: what to do now + the buttons for it
+  let hint = '', acts = '';
+  if (s.phase === 'over') { hint = `★ ${dot(P(s.winner))}<b>${P(s.winner).name}</b> ha vinto la partita.`; acts = `<button class="primary" data-act="new">Nuova partita</button>`; }
+  else if (p.ai) hint = aiMsg || `${dot(p)}<b>${p.name}</b> sta pensando…`;
+  else if (s.phase === 'setup') hint = `${dot(p)}Piazza ancora <b>${3 - s.placed}</b> armate su un tuo territorio <span class="muted">· riserva ${p.reserve}</span>`;
+  else if (s.phase === 'reinforce') {
+    hint = s.toPlace ? `${dot(p)}Piazza <b>${s.toPlace}</b> armate sui tuoi territori <span class="muted">· Maiusc+clic = +5</span>` : `${dot(p)}Rinforzi piazzati. Si passa all'attacco!`;
+    acts = `<button class="primary" data-act="attack" ${s.toPlace ? 'disabled' : ''}>Attacca →</button>`;
+  } else if (s.phase === 'attack') {
+    hint = sel ? `${dot(p)}Da ${tn(sel)}: clicca un territorio nemico confinante (tratteggiato)` : `${dot(p)}Scegli un tuo territorio con almeno 2 armate da cui attaccare`;
+    acts = `<button class="primary" data-act="endAttack">Fine attacchi →</button>`;
+  } else if (s.phase === 'fortify') {
+    hint = sel ? `${dot(p)}Da ${tn(sel)}: clicca un tuo territorio confinante` : `${dot(p)}Sposta armate tra due tuoi territori confinanti, oppure termina`;
+    acts = `<button class="primary" data-act="endTurn">Termina turno</button>`;
   }
-  h += `<h2>Fazioni</h2><table>${s.players.map((q, i) => { const t = R.owned(s, i); return `<tr class="${q.alive ? '' : 'dead'}"><td>${dot(q)}${q.name}</td><td>${t.length}🪐</td><td>${t.reduce((m, id) => m + s.armies[id], 0)}⚔</td><td>${q.cards.length}🂠</td></tr>`; }).join('')}</table>`;
-  h += `<h2>Registro</h2><div id="log">${s.log.slice(-40).reverse().map(l => `<div>${l}</div>`).join('')}</div>`;
+  $('#hint').innerHTML = hint; $('#actions').innerHTML = acts;
+
+  // side panel
+  let h = `<h1>Galactic Conquest</h1><div class="box"><b>${dot(p)}${p.name}</b>${p.ai ? ' <span class="muted">(IA)</span>' : ''} <span class="muted">· turno ${s.turn || '—'}</span>
+    <div class="steps">${s.phase === 'setup' ? '<span class="on">Schieramento</span>' : STEPS.map(([k, l]) => `<span class="${k === s.phase || (k === 'attack' && s.phase === 'move') ? 'on' : ''}">${l}</span>`).join('')}</div></div>`;
+  if (human()) {
+    h += `<h3>Obiettivo segreto</h3><div class="box"><button data-act="obj">Mostra / nascondi</button><p class="secret" hidden>${R.objectiveText(s, s.cur)}</p></div>`;
+    h += `<h3>Carte (${p.cards.length})</h3>` + (p.cards.map((c, i) => `<label class="card"><input type="checkbox" value="${i}">${KIND[c.kind]}${c.t ? ` <span class="muted">${R.BY_ID[c.t].name}</span>` : ''}</label>`).join('') || '<span class="muted">Nessuna carta. Conquista un territorio per pescarne una a fine turno.</span>');
+    if (s.phase === 'reinforce' && p.cards.length >= 3) h += `<div class="row"><button data-act="trade">Gioca tris</button></div><div class="muted" style="font-size:12px">3 💥 = 4 · 3 🪖 = 6 · 3 🛸 = 8 · uno per tipo = 10 · 🌀 + 2 uguali = 12 · +2 per ogni territorio raffigurato che possiedi</div>`;
+  }
+  h += `<h3>Fazioni</h3><table>${s.players.map((q, i) => { const t = R.owned(s, i); return `<tr class="${q.alive ? '' : 'dead'} ${i === s.cur ? 'cur' : ''}"><td>${dot(q)}${q.name}</td><td title="territori">${t.length}🪐</td><td title="armate">${t.reduce((m, id) => m + s.armies[id], 0)}⚔</td><td title="carte">${q.cards.length}🂠</td></tr>`; }).join('')}</table>`;
+  h += `<h3>Registro</h3><div id="log">${s.log.slice(-40).reverse().map(l => `<div>${l}</div>`).join('')}</div>`;
+  h += `<h3>Impostazioni</h3><div class="row">Velocità IA <select id="speed">${[[1600, 'Lenta'], [900, 'Normale'], [300, 'Veloce']].map(([v, l]) => `<option value="${v}" ${v === speed ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <label class="row"><input type="checkbox" id="tips" ${tips ? 'checked' : ''}> Spiega le fasi di gioco</label>
+    <button data-act="new">Nuova partita</button>`;
   panel.innerHTML = h;
 }
 </script>

@@ -103,7 +103,7 @@ export function shuffle(a, rng = Math.random) {
   return a;
 }
 
-const log = (s, msg) => { s.log.push(msg); if (s.log.length > 200) s.log.shift(); };
+const log = (s, msg) => s.log.push(msg);
 const name = (s, i) => s.players[i].name;
 export const owned = (s, pi) => IDS.filter(id => s.owner[id] === pi);
 export const ownsContinent = (s, pi, c) => TERRS.every(t => t.c !== c || s.owner[t.id] === pi);
@@ -317,35 +317,55 @@ function aiTarget(s) {
   return (border.length ? border : mine).reduce((b, id) => (s.armies[id] > s.armies[b] ? id : b));
 }
 
-export function aiTurn(s, rng = Math.random) {
+function aiAttackPick(s) {
+  let best = null;
+  for (const f of owned(s, s.cur)) {
+    if (s.armies[f] < 3) continue;
+    for (const t of enemyNbrs(s, f)) {
+      const d = s.armies[f] - s.armies[t];
+      if (d >= 2 && (!best || d > best.d)) best = { f, t, d };
+    }
+  }
+  return best;
+}
+
+// One visible AI action per call, so the UI can pace and show it. Returns {type, ...} describing it.
+export function aiStep(s, rng = Math.random) {
   const me = s.cur;
-  if (s.phase === 'setup') return place(s, aiTarget(s), 3);
-  let set;
-  while ((set = bestSet(s.players[me].cards))) trade(s, set);
-  place(s, aiTarget(s), s.toPlace);
-  beginAttack(s);
-  for (let i = 0; i < 500 && s.phase === 'attack'; i++) {
-    let best = null;
-    for (const f of owned(s, me)) {
-      if (s.armies[f] < 3) continue;
-      for (const t of enemyNbrs(s, f)) {
-        const d = s.armies[f] - s.armies[t];
-        if (d >= 2 && (!best || d > best.d)) best = { f, t, d };
+  switch (s.phase) {
+    case 'setup': { const id = aiTarget(s); place(s, id, 3); return { type: 'place', id }; }
+    case 'reinforce': {
+      const set = bestSet(s.players[me].cards);
+      if (set) return { type: 'trade', v: trade(s, set) };
+      if (s.toPlace) { const id = aiTarget(s), n = s.toPlace; place(s, id, n); return { type: 'place', id, n }; }
+      beginAttack(s); return { type: 'phase' };
+    }
+    case 'attack': {
+      const b = aiAttackPick(s);
+      if (!b) { endAttack(s); return { type: 'phase' }; }
+      return { type: 'attack', ...attack(s, b.f, b.t, 3, rng) };
+    }
+    case 'move': {
+      const { from, to } = s.pending, spare = s.armies[from] - 1;
+      moveAfterConquest(s, enemyNbrs(s, from).length ? Math.floor(spare / 2) : spare);
+      return { type: 'move', from, to };
+    }
+    case 'fortify': {
+      for (const f of owned(s, me)) {
+        if (s.armies[f] < 2 || enemyNbrs(s, f).length) continue;
+        const t = ADJ[f].find(n => s.owner[n] === me && enemyNbrs(s, n).length);
+        if (t) { fortify(s, f, t, s.armies[f] - 1, rng); return { type: 'fortify', from: f, to: t }; }
       }
-    }
-    if (!best) break;
-    attack(s, best.f, best.t, 3, rng);
-    if (s.phase === 'move') {
-      const spare = s.armies[best.f] - 1;
-      moveAfterConquest(s, enemyNbrs(s, best.f).length ? Math.floor(spare / 2) : spare);
+      endTurn(s, rng); return { type: 'end' };
     }
   }
-  if (s.phase !== 'attack') return;
-  endAttack(s);
-  for (const f of owned(s, me)) {
-    if (s.armies[f] < 2 || enemyNbrs(s, f).length) continue;
-    const t = ADJ[f].find(n => s.owner[n] === me && enemyNbrs(s, n).length);
-    if (t) return fortify(s, f, t, s.armies[f] - 1, rng);
+  return { type: 'none' };
+}
+
+export function aiTurn(s, rng = Math.random) {
+  const me = s.cur, setup = s.phase === 'setup';
+  for (let i = 0; i < 5000 && s.cur === me && s.phase !== 'over'; i++) {
+    aiStep(s, rng);
+    if (setup) return;
   }
-  endTurn(s, rng);
 }
